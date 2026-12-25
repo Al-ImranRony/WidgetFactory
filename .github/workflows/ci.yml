@@ -11,10 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  core:
-    name: Core package tests
+  # One job on purpose: hosted macOS runners are scarce, and two jobs meant two waits in the
+  # queue. The package tests run first because they finish in about a minute.
+  test:
+    name: Core tests, app and widget build, app tests
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -28,23 +30,11 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # The package holds the models and all the logic. Its tests run on the host, so this job
-      # needs no simulator and finishes in about a minute.
-      - name: swift test
+      # The package holds the models and all the logic. Its tests run on the host, without a
+      # simulator.
+      - name: Core package tests
         working-directory: Packages/WidgetFactoryCore
         run: swift test
-
-  app:
-    name: App and widget build, app tests
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Select the newest released Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
 
       - name: Pick a simulator
         id: simulator
