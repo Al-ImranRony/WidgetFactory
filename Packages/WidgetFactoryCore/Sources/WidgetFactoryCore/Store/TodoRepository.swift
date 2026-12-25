@@ -122,6 +122,16 @@ public final class TodoRepository {
         return item
     }
 
+    public func setStarred(_ item: TodoItem, _ starred: Bool) throws {
+        item.isStarred = starred
+        try context.save()
+    }
+
+    public func setReminder(_ item: TodoItem, _ date: Date?) throws {
+        item.reminderDate = date
+        try context.save()
+    }
+
     public func addFocus(seconds: Int, to item: TodoItem) throws {
         guard seconds > 0 else { return }
         item.focusSeconds += seconds
@@ -169,6 +179,15 @@ public final class TodoRepository {
         try context.fetch(FetchDescriptor<TodoList>(sortBy: [SortDescriptor(\.createdAt)]))
     }
 
+    public func updateList(_ list: TodoList, name: String, symbol: String, colorHex: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw TodoError.emptyTitle }
+        list.name = trimmed
+        list.symbol = symbol
+        list.colorHex = colorHex
+        try context.save()
+    }
+
     /// Deletes a list and, through the cascade rule, every task in it.
     public func deleteList(_ list: TodoList) throws {
         context.delete(list)
@@ -182,6 +201,19 @@ public final class TodoRepository {
             ListDescriptor(list)
         case .custom(let id):
             try list(id: id).map(ListDescriptor.init)
+        }
+    }
+
+    /// Whether a deep link still points at something. A link to a task or a list that has since
+    /// been deleted, for example from an old notification, should be ignored.
+    public func canOpen(_ link: DeepLink) throws -> Bool {
+        switch link {
+        case .item(let id), .focus(let id):
+            try item(id: id) != nil
+        case .list(.custom(let id)):
+            try list(id: id) != nil
+        case .list(.smart), .newItem:
+            true
         }
     }
 

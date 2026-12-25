@@ -287,3 +287,110 @@ struct TodoStoreTests {
         #expect(try second.repository.allItems().isEmpty)
     }
 }
+
+@Suite("Repository: links, stars, reminders, lists")
+struct TodoRepositoryExtrasTests {
+    @Test("Links to existing things can be opened; links to deleted things cannot")
+    func canOpen() throws {
+        let store = try Fixture.makeStore()
+        let list = try store.repository.addList(name: "Work")
+        let item = try store.repository.addItem(title: "A", list: list)
+        let itemID = item.id
+        let listID = list.id
+
+        #expect(try store.repository.canOpen(.item(itemID)))
+        #expect(try store.repository.canOpen(.focus(itemID)))
+        #expect(try store.repository.canOpen(.list(.custom(listID))))
+        #expect(try store.repository.canOpen(.list(.smart(.today))))
+        #expect(try store.repository.canOpen(.newItem))
+
+        try store.repository.deleteList(list)
+
+        #expect(try !store.repository.canOpen(.item(itemID)))
+        #expect(try !store.repository.canOpen(.focus(itemID)))
+        #expect(try !store.repository.canOpen(.list(.custom(listID))))
+    }
+
+    @Test("Starring and setting a reminder are stored")
+    func starAndReminder() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+
+        try store.repository.setStarred(item, true)
+        try store.repository.setReminder(item, Fixture.time(0, hour: 18))
+        #expect(item.isStarred)
+        #expect(item.reminderDate == Fixture.time(0, hour: 18))
+
+        try store.repository.setReminder(item, nil)
+        #expect(item.reminderDate == nil)
+    }
+
+    @Test("Renaming a list trims the name and rejects a blank one")
+    func updateList() throws {
+        let store = try Fixture.makeStore()
+        let list = try store.repository.addList(name: "Work")
+
+        try store.repository.updateList(list, name: " Office ", symbol: "building.2.fill", colorHex: "#111111")
+        #expect(list.name == "Office")
+        #expect(list.symbol == "building.2.fill")
+        #expect(list.colorHex == "#111111")
+
+        #expect(throws: TodoError.emptyTitle) {
+            try store.repository.updateList(list, name: " ", symbol: "x", colorHex: "#000000")
+        }
+        #expect(list.name == "Office")
+    }
+}
+
+@Suite("Grouping and due labels")
+struct TodoGroupingTests {
+    private let now = Fixture.now
+    private let calendar = Fixture.calendar
+
+    @Test("Open tasks are split into Overdue, Today, Upcoming and Someday, in that order")
+    func sections() {
+        let items = [
+            TodoItem(title: "someday"),
+            TodoItem(title: "upcoming", dueDate: Fixture.day(1)),
+            TodoItem(title: "today", dueDate: Fixture.day(0)),
+            TodoItem(title: "overdue", dueDate: Fixture.day(-1)),
+            TodoItem(title: "done", isCompleted: true, completedAt: now, dueDate: Fixture.day(0)),
+        ]
+        let sections = TodoGrouping.sections(for: items, now: now, calendar: calendar)
+
+        #expect(sections.map(\.kind) == [.overdue, .today, .upcoming, .someday])
+        #expect(sections.map { $0.items.map(\.title) } == [["overdue"], ["today"], ["upcoming"], ["someday"]])
+    }
+
+    @Test("Empty sections are left out")
+    func skipsEmptySections() {
+        let sections = TodoGrouping.sections(for: [TodoItem(title: "A")], now: now, calendar: calendar)
+        #expect(sections.map(\.kind) == [.someday])
+        #expect(TodoGrouping.sections(for: [], now: now, calendar: calendar).isEmpty)
+    }
+
+    @Test("Midnight belongs to the day it starts")
+    func boundaries() {
+        func kind(_ date: Date) -> TodoSectionKind {
+            TodoSectionKind.kind(for: TodoItem(title: "A", dueDate: date), now: now, calendar: calendar)
+        }
+        #expect(kind(Fixture.day(0)) == .today)
+        #expect(kind(Fixture.day(0).addingTimeInterval(-1)) == .overdue)
+        #expect(kind(Fixture.day(1)) == .upcoming)
+        #expect(kind(Fixture.day(1).addingTimeInterval(-1)) == .today)
+    }
+
+    @Test("Nearby days are named")
+    func relativeLabels() {
+        #expect(DueLabel.text(for: Fixture.day(0), now: now, calendar: calendar) == "Today")
+        #expect(DueLabel.text(for: Fixture.day(1), now: now, calendar: calendar) == "Tomorrow")
+        #expect(DueLabel.text(for: Fixture.day(-1), now: now, calendar: calendar) == "Yesterday")
+    }
+
+    @Test("Other days are short dates, with the year only when it differs")
+    func absoluteLabels() {
+        let locale = Locale(identifier: "en_GB")
+        #expect(DueLabel.text(for: Fixture.day(3), now: now, calendar: calendar, locale: locale) == "28 Dec")
+        #expect(DueLabel.text(for: Fixture.day(10), now: now, calendar: calendar, locale: locale) == "4 Jan 2027")
+    }
+}
