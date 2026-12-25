@@ -180,3 +180,7 @@ The project file is generated with [XcodeGen](https://github.com/yonaskolb/Xcode
 ## Credits
 
 Sample tasks come from [dummyjson.com](https://dummyjson.com). The app's name is set in Baloo Bhai by [Ek Type](https://github.com/EkType/Baloo), licensed under the SIL Open Font License.
+
+## Licence
+
+The code is released under the [MIT License](LICENSE). The Baloo Bhai font keeps its own SIL Open Font License.
