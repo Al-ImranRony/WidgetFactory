@@ -158,6 +158,27 @@ struct SchedulingTests {
     func snooze() {
         #expect(ReminderPlanner.snoozeDate(from: Fixture.now) == Fixture.time(0, hour: 11))
     }
+
+    @Test("Later work for the same task supersedes earlier work")
+    func supersedingTokens() {
+        var tokens = SupersedingTokens<String>()
+        let schedule = tokens.begin("task")
+        #expect(tokens.isCurrent(schedule, for: "task"))
+
+        // The task is completed before the schedule got its turn.
+        let cancel = tokens.begin("task")
+        #expect(!tokens.isCurrent(schedule, for: "task"))
+        #expect(tokens.isCurrent(cancel, for: "task"))
+    }
+
+    @Test("Work for one task does not supersede work for another")
+    func supersedingTokensAreIndependentPerKey() {
+        var tokens = SupersedingTokens<String>()
+        let first = tokens.begin("a")
+        _ = tokens.begin("b")
+        #expect(tokens.isCurrent(first, for: "a"))
+        #expect(!tokens.isCurrent(first, for: "never-started"))
+    }
 }
 
 @Suite("Drafts")

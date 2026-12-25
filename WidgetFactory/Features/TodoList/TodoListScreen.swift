@@ -30,6 +30,8 @@ struct TodoListScreen: View {
                     } header: {
                         Text(section.kind.title)
                             .foregroundStyle(section.kind == .overdue ? Color.red : Color.secondary)
+                            // iOS 18 capitalises list headers; keep them as written on every version.
+                            .textCase(nil)
                     }
                 }
             } else if !openItems.isEmpty {
@@ -39,8 +41,11 @@ struct TodoListScreen: View {
             }
 
             if showsCompleted, !completedItems.isEmpty {
-                Section("Completed") {
+                Section {
                     rows(completedItems)
+                } header: {
+                    Text("Completed")
+                        .textCase(nil)
                 }
             }
         }

@@ -31,7 +31,6 @@
 		4D790277F74AB7F529AEA52C /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E41710A51E6F04ECF41E5B1 /* SplashView.swift */; };
 		5398D2847ADFADC28C9B46BA /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE948FD49B13A449B2C41060 /* HomeView.swift */; };
 		5AAD0EC4C590718F235DABC0 /* ListEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0092743E3AFD74A9C9B8DFE /* ListEditorSheet.swift */; };
-		5ABCF000516E21AE75353E63 /* ToggleTodoIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A18CDC4ADD633AC627BCF7B /* ToggleTodoIntent.swift */; };
 		5F90F8C8237322F7D098F182 /* ListEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9410BBE8F83A1428B467DF1 /* ListEntity.swift */; };
 		64606DF9E5A7CE76DD7EEAAB /* EndFocusIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5237BF9558DDC2AE265A9097 /* EndFocusIntent.swift */; };
 		6B79532ECF77373BE8E4A8B0 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BF5F751D5AEBA267A1705AE /* AppModelTests.swift */; };
@@ -39,6 +38,7 @@
 		6EB754469E9A7A91BD27DE70 /* WidgetFactoryWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 983DC406583C024D9352199E /* WidgetFactoryWidgetBundle.swift */; };
 		76DFC13419BE0002D9A842E2 /* BalooBhai-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0B12A2DD8309661BDFB05A4 /* BalooBhai-Regular.ttf */; };
 		779875CDC6B5DB70DF246222 /* AppBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE902C59887090BFD99F0F57 /* AppBridge.swift */; };
+		7D6B3DD9B93C1E770BBED16D /* SetTodoCompletedIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83341BAC22052580AECE8432 /* SetTodoCompletedIntent.swift */; };
 		7E83A209119A046B8197ADF2 /* TodoFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBFFD9744FC444008FAE51D /* TodoFlowUITests.swift */; };
 		7F934343CD701EB4AE126F91 /* WidgetFactoryCore in Frameworks */ = {isa = PBXBuildFile; productRef = 749882E33BEF62756B34592D /* WidgetFactoryCore */; };
 		841C96917CC800E9D880126E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2630328547036E95EFB6AFAC /* RootView.swift */; };
@@ -49,6 +49,7 @@
 		A3EA6BD8397CEFCDE98DC106 /* ProgressWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B476A1ED6193C3C9A5B1B5D /* ProgressWidget.swift */; };
 		A546AFB66F9707A6B9A752B3 /* TasksWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A23B48905B5899F4C875541 /* TasksWidgetView.swift */; };
 		B33769810CB9C990774B9303 /* LaunchOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070C2E6EF237D59431C88EB4 /* LaunchOptions.swift */; };
+		B3D6FBC2CA1D9003E1F0CE13 /* SetTodoCompletedIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83341BAC22052580AECE8432 /* SetTodoCompletedIntent.swift */; };
 		B5E58435A363CD71A619370D /* TodoEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B83169669880D5D5D07B8D2 /* TodoEntity.swift */; };
 		B743B9F30512D4F4CD144610 /* FocusSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC69657B8F245C0D5F034AE8 /* FocusSessionController.swift */; };
 		BA6B7ED9DD3F1E7A28CC7DF1 /* TasksWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09CD71B38C3BF3F31330FC6 /* TasksWidget.swift */; };
@@ -71,7 +72,6 @@
 		F4D86D9C05E8973F13DE2FA0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8E05505D1B0DA68BBFD6AE8E /* Assets.xcassets */; };
 		F68EFD48F701BFF96F90DE27 /* WidgetFactoryCore in Frameworks */ = {isa = PBXBuildFile; productRef = C4964F34F7B6539858FCC151 /* WidgetFactoryCore */; };
 		FA52410A0349A320C2079C4F /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBFAC98639CF475F910649F4 /* TestSupport.swift */; };
-		FBD5ACADAEDF214E26B7E861 /* ToggleTodoIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A18CDC4ADD633AC627BCF7B /* ToggleTodoIntent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -127,7 +127,6 @@
 		3C29A4988584DBA146ACF2BD /* NewTodoControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewTodoControl.swift; sourceTree = "<group>"; };
 		4091B2219F56BD0889D96240 /* OpenNewTodoIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenNewTodoIntent.swift; sourceTree = "<group>"; };
 		41E45768F9B1BC66894DC53D /* FocusActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusActivityAttributes.swift; sourceTree = "<group>"; };
-		4A18CDC4ADD633AC627BCF7B /* ToggleTodoIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToggleTodoIntent.swift; sourceTree = "<group>"; };
 		51B1182758A3080D85B11E83 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5237BF9558DDC2AE265A9097 /* EndFocusIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndFocusIntent.swift; sourceTree = "<group>"; };
 		5CAE64B13DE3851ED69BBD04 /* FocusSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusSheet.swift; sourceTree = "<group>"; };
@@ -138,6 +137,7 @@
 		7230087E202FE08B97446B14 /* WidgetFactory.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WidgetFactory.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B83169669880D5D5D07B8D2 /* TodoEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoEntity.swift; sourceTree = "<group>"; };
 		7E3EBFC6A96D37858390713C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		83341BAC22052580AECE8432 /* SetTodoCompletedIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetTodoCompletedIntent.swift; sourceTree = "<group>"; };
 		83B5F38254CA896DDE730362 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		88D62FB00E5D75ACF26C00C6 /* WidgetEndToEndUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetEndToEndUITests.swift; sourceTree = "<group>"; };
 		8A5BF7DBEE3217953C08F281 /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
@@ -417,7 +417,7 @@
 				A9410BBE8F83A1428B467DF1 /* ListEntity.swift */,
 				4091B2219F56BD0889D96240 /* OpenNewTodoIntent.swift */,
 				3824B2C9A60168C0DDEBBC0E /* SelectListIntent.swift */,
-				4A18CDC4ADD633AC627BCF7B /* ToggleTodoIntent.swift */,
+				83341BAC22052580AECE8432 /* SetTodoCompletedIntent.swift */,
 			);
 			path = Intents;
 			sourceTree = "<group>";
@@ -647,13 +647,13 @@
 				A3EA6BD8397CEFCDE98DC106 /* ProgressWidget.swift in Sources */,
 				EADA913F0251E96D7DDF6FF5 /* ProgressWidgetViews.swift in Sources */,
 				1CA9E77D56F6C2A458E8C6D9 /* SelectListIntent.swift in Sources */,
+				B3D6FBC2CA1D9003E1F0CE13 /* SetTodoCompletedIntent.swift in Sources */,
 				BF65597A90CA0BECD622E590 /* TaskRowView.swift in Sources */,
 				9911F0C309FFCB4D8949039C /* TasksEntry.swift in Sources */,
 				0FC027D74F720FCAD5CBE6A1 /* TasksProvider.swift in Sources */,
 				BA6B7ED9DD3F1E7A28CC7DF1 /* TasksWidget.swift in Sources */,
 				A546AFB66F9707A6B9A752B3 /* TasksWidgetView.swift in Sources */,
 				0B04FE749B8A47F11E490E71 /* Theme.swift in Sources */,
-				5ABCF000516E21AE75353E63 /* ToggleTodoIntent.swift in Sources */,
 				6EB754469E9A7A91BD27DE70 /* WidgetFactoryWidgetBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -700,6 +700,7 @@
 				8B8065C1164B9BBDB80B2DE9 /* OpenNewTodoIntent.swift in Sources */,
 				841C96917CC800E9D880126E /* RootView.swift in Sources */,
 				C9EB7BFB49FE60667EFF105E /* SelectListIntent.swift in Sources */,
+				7D6B3DD9B93C1E770BBED16D /* SetTodoCompletedIntent.swift in Sources */,
 				E039EF73730088DA408AA5CE /* SettingsSheet.swift in Sources */,
 				4D790277F74AB7F529AEA52C /* SplashView.swift in Sources */,
 				051584535A4C123610034FE3 /* Theme.swift in Sources */,
@@ -709,7 +710,6 @@
 				06AB53949B918EAB0F4306DD /* TodoIntents.swift in Sources */,
 				09093D2EB997B80E189A0F94 /* TodoListScreen.swift in Sources */,
 				C762B9832459C8F8EDFF4258 /* TodoRow.swift in Sources */,
-				FBD5ACADAEDF214E26B7E861 /* ToggleTodoIntent.swift in Sources */,
 				1364F5A94E17E5C67825A409 /* WidgetFactoryApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

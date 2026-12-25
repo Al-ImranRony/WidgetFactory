@@ -18,6 +18,9 @@ struct TodoEditorSheet: View {
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
     @State private var draft: TodoDraft
     @State private var confirmsDeletion = false
+    /// Set just before the task is deleted. The sheet stays on screen while it animates away, and
+    /// must not read a deleted model in that time.
+    @State private var isDeleted = false
     @FocusState private var titleFocused: Bool
 
     init(mode: Mode) {
@@ -84,7 +87,7 @@ struct TodoEditorSheet: View {
                     }
                 }
 
-                if let item = existingItem {
+                if let item = existingItem, !isDeleted {
                     existingItemSections(item)
                 }
             }
@@ -106,6 +109,7 @@ struct TodoEditorSheet: View {
             .confirmationDialog("Delete this task?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Delete Task", role: .destructive) {
                     if let existingItem {
+                        isDeleted = true
                         model.delete(existingItem)
                     }
                     dismiss()

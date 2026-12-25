@@ -103,7 +103,9 @@ struct TestEnvironment {
     /// The directory of an on-disk store, or `nil` for an in-memory one.
     let directory: URL?
 
-    init(onDisk: Bool = false) throws {
+    /// - Parameter startsModel: Pass `false` to put data in the store before the model's launch
+    ///   work runs, then call `model.start(router:)` yourself.
+    init(onDisk: Bool = false, startsModel: Bool = true) throws {
         Self.removeLeftovers
 
         let suite = Self.directoryPrefix + UUID().uuidString
@@ -118,10 +120,20 @@ struct TestEnvironment {
             container: container,
             sharedState: sharedState,
             notifications: reminders,
-            focus: FocusSessionController(presenter: focusPresenter),
+            focus: FocusSessionController(presenter: focusPresenter, defaults: defaults),
             refreshShortcutPhrases: {}
         )
-        model.start(router: router)
+        if startsModel {
+            model.start(router: router)
+        }
+    }
+
+    /// A `UserDefaults` suite that no other test or the app itself reads.
+    static func isolatedDefaults() -> UserDefaults {
+        let suite = directoryPrefix + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
     }
 
     func draft(_ title: String, for source: ListSource? = nil) -> TodoDraft {

@@ -87,11 +87,13 @@ final class TodoFlowUITests: XCTestCase {
         XCTAssertTrue(app.textFields["taskTitleField"].waitForExistence(timeout: 10))
         app.buttons["Cancel"].tap()
 
-        // A link to a task that does not exist, and version 1's link format, change nothing.
+        // A link to a task that does not exist, and version 1's link format, open nothing: no
+        // editor, and no "No Longer Here" sheet either.
         XCUIDevice.shared.system.open(URL(string: "widgetfactory://item/6F9619FF-8B86-D011-B42D-00C04FC964FF")!)
         XCUIDevice.shared.system.open(URL(string: "widgetfactory://todo/3")!)
-        XCTAssertTrue(app.navigationBars["Starred"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["No Longer Here"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.textFields["taskTitleField"].exists)
+        XCTAssertTrue(app.navigationBars["Starred"].isHittable, "The list should still be in front, with nothing over it.")
     }
 
     // MARK: - Helpers

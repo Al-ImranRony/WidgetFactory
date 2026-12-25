@@ -16,27 +16,61 @@ struct IntentTests {
         return environment
     }
 
-    @Test("The widget's toggle intent completes a task and re-opens it")
-    func toggle() async throws {
+    @Test("The widget's check box completes a task and re-opens it")
+    func setCompleted() async throws {
         let environment = try makeEnvironment()
         let item = try #require(environment.model.add(environment.draft("A")))
 
-        _ = try await ToggleTodoIntent(itemID: item.id).perform()
+        _ = try await SetTodoCompletedIntent(itemID: item.id, isCompleted: true).perform()
         #expect(item.isCompleted)
 
-        _ = try await ToggleTodoIntent(itemID: item.id).perform()
+        _ = try await SetTodoCompletedIntent(itemID: item.id, isCompleted: false).perform()
         #expect(!item.isCompleted)
     }
 
-    @Test("Toggling a task that no longer exists, or a malformed identifier, is not an error")
-    func toggleMissing() async throws {
-        _ = try makeEnvironment()
+    @Test("A second tap that asks for the same state does not undo the first")
+    func repeatedTapIsIdempotent() async throws {
+        let environment = try makeEnvironment()
+        let item = try #require(environment.model.add(environment.draft("A")))
 
-        _ = try await ToggleTodoIntent(itemID: UUID()).perform()
+        // The widget draws its button from the entry it has; until it redraws, a second tap
+        // carries the same request.
+        _ = try await SetTodoCompletedIntent(itemID: item.id, isCompleted: true).perform()
+        let completedAt = item.completedAt
+        _ = try await SetTodoCompletedIntent(itemID: item.id, isCompleted: true).perform()
 
-        let malformed = ToggleTodoIntent()
+        #expect(item.isCompleted)
+        #expect(item.completedAt == completedAt)
+    }
+
+    @Test("A task that no longer exists, or a malformed identifier, is not an error")
+    func missingTask() async throws {
+        let environment = try makeEnvironment()
+        environment.model.add(environment.draft("Bystander"))
+
+        _ = try await SetTodoCompletedIntent(itemID: UUID(), isCompleted: true).perform()
+
+        let malformed = SetTodoCompletedIntent()
         malformed.itemID = "not-a-uuid"
         _ = try await malformed.perform()
+
+        #expect(try environment.model.repository.allItems().allSatisfy { !$0.isCompleted })
+    }
+
+    @Test("Outside the app, the intent leaves a note so the app re-reads the store")
+    func leavesChangeTokenWhenNotInTheApp() async throws {
+        let environment = try makeEnvironment()
+        let item = try #require(environment.model.add(environment.draft("A")))
+
+        // The widget extension has no app model behind the bridge.
+        let installed = AppBridge.storeDidChange
+        AppBridge.storeDidChange = nil
+        defer { AppBridge.storeDidChange = installed }
+
+        let before = SharedState.shared.changeToken
+        _ = try await SetTodoCompletedIntent(itemID: item.id, isCompleted: true).perform()
+
+        #expect(SharedState.shared.changeToken > before)
     }
 
     @Test("Add Task stores the task with the chosen list's defaults")

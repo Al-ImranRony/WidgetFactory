@@ -17,7 +17,7 @@ protocol FocusActivityPresenting {
 @MainActor
 @Observable
 final class FocusSessionController {
-    struct Session: Equatable {
+    struct Session: Equatable, Codable {
         let itemID: UUID
         let title: String
         let startedAt: Date
@@ -49,33 +49,60 @@ final class FocusSessionController {
     private(set) var session: Session?
 
     @ObservationIgnored private let presenter: any FocusActivityPresenting
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(presenter: any FocusActivityPresenting = LiveActivityPresenter()) {
+    private static let storageKey = "focus.session"
+
+    /// - Parameter defaults: Where the running session is recorded so it survives the app being
+    ///   terminated. The Live Activity alone is not enough: the user can dismiss it, and Live
+    ///   Activities can be switched off altogether.
+    init(presenter: any FocusActivityPresenting = LiveActivityPresenter(), defaults: UserDefaults = .standard) {
         self.presenter = presenter
+        self.defaults = defaults
     }
 
+    /// Starts a session, replacing any that is running. To keep the earlier session's time, call
+    /// `finish()` first; `AppModel.startFocus` does.
     func start(itemID: UUID, title: String, colorHex: String, minutes: Int, now: Date = .now) {
         let session = Session(
             itemID: itemID, title: title, startedAt: now,
             endsAt: now.addingTimeInterval(TimeInterval(minutes) * 60))
         self.session = session
+        store(session)
         presenter.present(session, colorHex: colorHex)
     }
 
-    /// Ends the session and its Live Activity. Returns `nil` when no session is running.
+    /// Ends the session and removes any Live Activity, including one left over from a session
+    /// this controller no longer knows about. Returns `nil` when no session was running.
     func finish(now: Date = .now) -> Outcome? {
+        presenter.dismissAll()
         guard let session else { return nil }
         self.session = nil
-        presenter.dismissAll()
+        store(nil)
 
         let elapsed = min(now, session.endsAt).timeIntervalSince(session.startedAt)
         return Outcome(itemID: session.itemID, elapsedSeconds: max(0, Int(elapsed)))
     }
 
-    /// Picks a session back up after the app was terminated while its Live Activity kept running.
+    /// Picks a session back up after the app was terminated while it was running.
     func restore() {
         guard session == nil else { return }
-        session = presenter.runningSession()
+        if let data = defaults.data(forKey: Self.storageKey),
+            let stored = try? JSONDecoder().decode(Session.self, from: data)
+        {
+            session = stored
+        } else if let running = presenter.runningSession() {
+            session = running
+            store(running)
+        }
+    }
+
+    private func store(_ session: Session?) {
+        if let session, let data = try? JSONEncoder().encode(session) {
+            defaults.set(data, forKey: Self.storageKey)
+        } else {
+            defaults.removeObject(forKey: Self.storageKey)
+        }
     }
 }
 

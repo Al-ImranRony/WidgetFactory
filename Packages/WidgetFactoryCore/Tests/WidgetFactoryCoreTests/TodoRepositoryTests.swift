@@ -48,28 +48,28 @@ struct TodoRepositoryTests {
         #expect(item.completedAt == nil)
     }
 
-    @Test("Toggling by identifier flips the task each time")
-    func toggle() throws {
+    @Test("Completing a task that is already complete keeps the original completion time")
+    func completingTwiceIsIdempotent() throws {
         let store = try Fixture.makeStore()
         let item = try store.repository.addItem(title: "A")
 
-        #expect(try store.repository.toggleCompletion(id: item.id, now: now)?.isCompleted == true)
-        #expect(try store.repository.toggleCompletion(id: item.id, now: now)?.isCompleted == false)
+        try store.repository.setCompleted(item, true, now: Fixture.time(0, hour: 8))
+        try store.repository.setCompleted(item, true, now: Fixture.time(0, hour: 9))
+        #expect(item.completedAt == Fixture.time(0, hour: 8))
+
+        try store.repository.setCompleted(item, false, now: now)
+        try store.repository.setCompleted(item, false, now: now)
+        #expect(item.completedAt == nil)
     }
 
-    @Test("Toggling a task that was deleted does nothing")
-    func toggleMissing() throws {
-        let store = try Fixture.makeStore()
-        #expect(try store.repository.toggleCompletion(id: UUID()) == nil)
-    }
-
-    @Test("A change is visible to another context on the same store")
+    @Test("A saved change is visible to a second context on the same container")
     func visibleAcrossContexts() throws {
         let store = try Fixture.makeStore()
         let item = try store.repository.addItem(title: "A")
         try store.repository.setCompleted(item, true, now: now)
 
-        // This is what the widget does: it reads through a context of its own.
+        // An App Intent running inside the app works this way. The widget extension is a separate
+        // process with its own container; that case is covered by the app's tests.
         let other = TodoRepository(context: ModelContext(store.container))
         #expect(try other.item(id: item.id)?.isCompleted == true)
     }
@@ -90,7 +90,8 @@ struct TodoRepositoryTests {
         try store.repository.setCompleted(done, true)
         try store.repository.addItem(title: "open")
 
-        #expect(try store.repository.deleteCompleted() == 1)
+        let doneID = done.id
+        #expect(try store.repository.deleteCompleted() == [doneID])
         #expect(try store.repository.allItems().map(\.title) == ["open"])
     }
 
@@ -219,7 +220,18 @@ struct TodoRepositoryTests {
         #expect(items.count == 2)
         let completed = try #require(items.first { $0.remoteID == 2 })
         #expect(completed.isCompleted)
-        #expect(completed.completedAt == now)
+    }
+
+    @Test("Imported tasks that arrive completed do not count as finished today")
+    func importDoesNotInflateStatistics() throws {
+        let store = try Fixture.makeStore()
+        let remote = (1...5).map { RemoteTodo(id: $0, todo: "Sample \($0)", completed: true, userId: 1) }
+        try store.repository.importRemote(remote, now: now)
+
+        let items = try store.repository.allItems()
+        #expect(TodoStats.progress(for: items, now: now, calendar: calendar) == DayProgress(completed: 0, total: 0))
+        #expect(TodoStats.streak(for: items, now: now, calendar: calendar) == 0)
+        #expect(TodoStats.dailyCompletions(for: items, now: now, calendar: calendar).allSatisfy { $0.count == 0 })
     }
 
     @Test("An import skips duplicates within one response and tasks with blank text")

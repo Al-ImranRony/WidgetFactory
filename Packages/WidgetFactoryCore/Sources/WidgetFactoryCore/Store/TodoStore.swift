@@ -15,14 +15,26 @@ public enum TodoStore {
     /// The process-wide container.
     ///
     /// If the store on disk cannot be opened the app falls back to an in-memory store, so a
-    /// corrupted file costs the user their session's changes rather than the ability to launch.
-    public static let shared: ModelContainer = {
+    /// damaged file costs the user this session's changes rather than the ability to launch.
+    /// `isUsingTemporaryStore` reports when that happened so the app can say so.
+    public static var shared: ModelContainer { opened.container }
+
+    /// `true` when the store on disk could not be opened and `shared` is an in-memory stand-in.
+    /// The file on disk is left untouched in that case.
+    public static var isUsingTemporaryStore: Bool { opened.isTemporary }
+
+    private struct Opened {
+        let container: ModelContainer
+        let isTemporary: Bool
+    }
+
+    private static let opened: Opened = {
         let inMemory = ProcessInfo.processInfo.arguments.contains(inMemoryLaunchArgument)
         if let container = try? makeContainer(inMemory: inMemory, groupContainerURL: groupContainerURL) {
-            return container
+            return Opened(container: container, isTemporary: false)
         }
         do {
-            return try makeContainer(inMemory: true, groupContainerURL: nil)
+            return Opened(container: try makeContainer(inMemory: true, groupContainerURL: nil), isTemporary: true)
         } catch {
             fatalError("Could not create even an in-memory store: \(error)")
         }
@@ -42,7 +54,7 @@ public enum TodoStore {
     }
 
     public static func makeContainer(inMemory: Bool, groupContainerURL: URL?) throws -> ModelContainer {
-        let schema = Schema([TodoItem.self, TodoList.self])
+        let schema = Schema(versionedSchema: TodoSchemaV1.self)
         let configuration: ModelConfiguration
         if inMemory {
             // A unique name keeps separate in-memory containers from sharing one store.
@@ -55,7 +67,7 @@ public enum TodoStore {
             )
             configuration = ModelConfiguration("WidgetFactory", schema: schema, url: url)
         }
-        return try ModelContainer(for: schema, configurations: [configuration])
+        return try ModelContainer(for: schema, migrationPlan: TodoMigrationPlan.self, configurations: [configuration])
     }
 
     // MARK: - Contexts

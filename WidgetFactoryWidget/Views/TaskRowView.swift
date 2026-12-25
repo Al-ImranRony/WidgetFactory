@@ -3,8 +3,8 @@ import SwiftUI
 import WidgetFactoryCore
 import WidgetKit
 
-/// One task in a widget. The circle is a button that runs `ToggleTodoIntent` without opening the
-/// app; the title opens the task.
+/// One task in a widget. The circle is a button that runs `SetTodoCompletedIntent` without
+/// opening the app; the title opens the task.
 struct TaskRowView: View {
     let item: TodoSnapshot
     let tint: Color
@@ -12,7 +12,7 @@ struct TaskRowView: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Button(intent: ToggleTodoIntent(itemID: item.id)) {
+            Button(intent: SetTodoCompletedIntent(itemID: item.id, isCompleted: !item.isCompleted)) {
                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(font.weight(.medium))
                     .imageScale(.large)

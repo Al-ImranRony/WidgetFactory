@@ -30,7 +30,8 @@ struct AppModelTests {
 
         // The widget extension is another process: its own container on the same file.
         let widgetContainer = try TodoStore.makeContainer(inMemory: false, groupContainerURL: environment.directory)
-        try TodoRepository(context: ModelContext(widgetContainer)).toggleCompletion(id: id)
+        let widgetRepository = TodoRepository(context: ModelContext(widgetContainer))
+        try widgetRepository.setCompleted(try #require(try widgetRepository.item(id: id)), true)
         environment.sharedState.markStoreChanged()
 
         let generation = model.storeGeneration
@@ -46,6 +47,19 @@ struct AppModelTests {
         let generation = environment.model.storeGeneration
         environment.model.refreshIfStoreChangedExternally()
         #expect(environment.model.storeGeneration == generation)
+    }
+
+    @Test("A refresh waits while a sheet is open, then goes ahead")
+    func refreshWaitsForSheet() throws {
+        let environment = try TestEnvironment()
+        let generation = environment.model.storeGeneration
+        environment.sharedState.markStoreChanged()
+
+        environment.model.refreshIfStoreChangedExternally(isEditing: true)
+        #expect(environment.model.storeGeneration == generation)
+
+        environment.model.refreshIfStoreChangedExternally()
+        #expect(environment.model.storeGeneration == generation + 1)
     }
 
     @Test("One external change is picked up once")
@@ -124,6 +138,35 @@ struct AppModelTests {
         ])
     }
 
+    @Test("Launching reconciles reminders for tasks a widget completed while the app was not running")
+    func launchReconcilesReminders() throws {
+        let environment = try TestEnvironment(startsModel: false)
+        let reminderDate = Date.now.addingTimeInterval(3600)
+        let item = try environment.model.repository.addItem(title: "Call the bank", reminderDate: reminderDate)
+        // What the widget extension would have done, with no app process to notice.
+        try environment.model.repository.setCompleted(item, true)
+        try environment.model.repository.addItem(title: "No reminder")
+
+        environment.model.start(router: environment.router)
+
+        #expect(environment.reminders.calls == [
+            .reconcile(id: item.id, isCompleted: true, reminderDate: reminderDate, mayAskPermission: false)
+        ])
+    }
+
+    @Test("Deleting completed tasks cancels their reminders")
+    func clearCompletedCancelsReminders() throws {
+        let environment = try TestEnvironment()
+        let done = try #require(environment.model.add(environment.draft("Done")))
+        environment.model.add(environment.draft("Open"))
+        environment.model.toggle(done)
+        let doneID = done.id
+
+        #expect(environment.model.clearCompleted() == 1)
+        #expect(environment.reminders.calls.last == .cancel(id: doneID))
+        #expect(try environment.model.repository.allItems().map(\.title) == ["Open"])
+    }
+
     @Test("Deleting a task cancels its reminder")
     func deleteCancelsReminder() throws {
         let environment = try TestEnvironment()
@@ -184,11 +227,12 @@ struct AppModelTests {
         let item = try #require(environment.model.add(environment.draft("Deep work")))
         environment.model.startFocus(on: item, minutes: 25)
         #expect(environment.model.focus.session != nil)
+        let dismissalsBefore = environment.focusPresenter.dismissCount
 
         environment.model.delete(item)
 
         #expect(environment.model.focus.session == nil)
-        #expect(environment.focusPresenter.dismissCount == 1)
+        #expect(environment.focusPresenter.dismissCount == dismissalsBefore + 1)
     }
 
     @Test("Deleting another task leaves the focus session alone")
@@ -254,6 +298,39 @@ struct AppModelTests {
         #expect(environment.focusPresenter.dismissCount == 1)
         #expect((598...602).contains(item.focusSeconds))
         #expect(item.isCompleted)
+    }
+
+    @Test("Starting a session on another task keeps the time spent on the first")
+    func switchingFocusCreditsTheFirstTask() throws {
+        let environment = try TestEnvironment()
+        let model = environment.model
+        let first = try #require(model.add(environment.draft("First")))
+        let second = try #require(model.add(environment.draft("Second")))
+
+        model.focus.start(
+            itemID: first.id, title: first.title, colorHex: "#026C47", minutes: 25,
+            now: Date.now.addingTimeInterval(-600))
+        model.startFocus(on: second, minutes: 25)
+
+        #expect((598...602).contains(first.focusSeconds))
+        #expect(!first.isCompleted)
+        #expect(model.focus.session?.itemID == second.id)
+    }
+
+    @Test("A session whose time ran out while the app was away is credited at launch")
+    func expiredSessionIsCreditedAtLaunch() throws {
+        let environment = try TestEnvironment(startsModel: false)
+        let model = environment.model
+        let item = try model.repository.addItem(title: "Deep work")
+        model.focus.start(
+            itemID: item.id, title: item.title, colorHex: "#026C47", minutes: 15,
+            now: Date.now.addingTimeInterval(-3600))
+
+        model.start(router: environment.router)
+
+        #expect(model.focus.session == nil)
+        #expect(item.focusSeconds == 15 * 60)
+        #expect(!item.isCompleted)
     }
 
     @Test("Ending when no session is running changes nothing")
@@ -376,7 +453,8 @@ struct FocusSessionTests {
 
     @Test("A session left running past its end is credited its planned length, not more")
     func elapsedIsCapped() {
-        let controller = FocusSessionController(presenter: RecordingFocusPresenter())
+        let controller = FocusSessionController(
+            presenter: RecordingFocusPresenter(), defaults: TestEnvironment.isolatedDefaults())
         let id = UUID()
         controller.start(itemID: id, title: "A", colorHex: "#000000", minutes: 15, now: start)
 
@@ -388,7 +466,7 @@ struct FocusSessionTests {
     @Test("Starting a second session replaces the first")
     func restart() {
         let presenter = RecordingFocusPresenter()
-        let controller = FocusSessionController(presenter: presenter)
+        let controller = FocusSessionController(presenter: presenter, defaults: TestEnvironment.isolatedDefaults())
         let second = UUID()
         controller.start(itemID: UUID(), title: "A", colorHex: "#000000", minutes: 15, now: start)
         controller.start(itemID: second, title: "B", colorHex: "#000000", minutes: 25, now: start)
@@ -403,9 +481,36 @@ struct FocusSessionTests {
         let leftover = session()
         presenter.leftoverSession = leftover
 
-        let controller = FocusSessionController(presenter: presenter)
+        let controller = FocusSessionController(presenter: presenter, defaults: TestEnvironment.isolatedDefaults())
         controller.restore()
         #expect(controller.session == leftover)
+    }
+
+    @Test("A running session survives the app being terminated, with or without a Live Activity")
+    func sessionIsPersisted() {
+        let defaults = TestEnvironment.isolatedDefaults()
+        let id = UUID()
+        let first = FocusSessionController(presenter: RecordingFocusPresenter(), defaults: defaults)
+        first.start(itemID: id, title: "A", colorHex: "#000000", minutes: 25, now: start)
+
+        // A new process: nothing in memory, and no Live Activity to restore from.
+        let relaunched = FocusSessionController(presenter: RecordingFocusPresenter(), defaults: defaults)
+        relaunched.restore()
+        #expect(relaunched.session == first.session)
+
+        _ = relaunched.finish(now: start.addingTimeInterval(60))
+        let afterFinish = FocusSessionController(presenter: RecordingFocusPresenter(), defaults: defaults)
+        afterFinish.restore()
+        #expect(afterFinish.session == nil)
+    }
+
+    @Test("Finishing clears a leftover Live Activity even when no session is known")
+    func finishDismissesLeftovers() {
+        let presenter = RecordingFocusPresenter()
+        let controller = FocusSessionController(presenter: presenter, defaults: TestEnvironment.isolatedDefaults())
+
+        #expect(controller.finish() == nil)
+        #expect(presenter.dismissCount == 1)
     }
 }
 

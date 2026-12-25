@@ -8,7 +8,7 @@ struct HomeView: View {
     @Environment(AppRouter.self) private var router
     @Query private var items: [TodoItem]
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
-    @State private var listPendingDeletion: TodoList?
+    @State private var listPendingDeletion: PendingListDeletion?
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
     private let gridLists: [SmartList] = [.starred, .scheduled, .reminders, .all]
@@ -63,12 +63,13 @@ struct HomeView: View {
             ),
             titleVisibility: .visible,
             presenting: listPendingDeletion
-        ) { list in
+        ) { pending in
             Button("Delete List", role: .destructive) {
+                guard let list = lists.first(where: { $0.id == pending.id }) else { return }
                 withAnimation { model.deleteList(list) }
             }
-        } message: { list in
-            Text(ListDeletion.message(taskCount: list.items.count))
+        } message: { pending in
+            Text(ListDeletion.message(taskCount: pending.taskCount))
         }
     }
 
@@ -127,7 +128,8 @@ struct HomeView: View {
                                 router.sheet = .editList(list.id)
                             }
                             Button("Delete List", systemImage: "trash", role: .destructive) {
-                                listPendingDeletion = list
+                                listPendingDeletion = PendingListDeletion(
+                                    id: list.id, name: list.name, taskCount: list.items.count)
                             }
                         }
                         if list.id != lists.last?.id {
@@ -175,6 +177,14 @@ struct HomeView: View {
     private var deletionTitle: String {
         "Delete “\(listPendingDeletion?.name ?? "")”?"
     }
+}
+
+/// What the confirmation dialog needs to know about a list. It is a copy, so the dialog never
+/// reads the list itself after it has been deleted.
+struct PendingListDeletion {
+    let id: UUID
+    let name: String
+    let taskCount: Int
 }
 
 /// The wording used wherever a list is about to be deleted.

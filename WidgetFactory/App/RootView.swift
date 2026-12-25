@@ -11,8 +11,6 @@ struct RootView: View {
 
         ZStack {
             MainView()
-                // Rebuilds every query when the model swaps in a fresh context.
-                .id(model.storeGeneration)
 
             if showsSplash {
                 SplashView()
@@ -43,6 +41,7 @@ struct RootView: View {
 
 /// The navigation stack and every sheet that can sit on top of it.
 struct MainView: View {
+    @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -56,6 +55,12 @@ struct MainView: View {
         }
         .sheet(item: $router.sheet) { sheet in
             SheetView(sheet: sheet)
+        }
+        .onChange(of: router.sheet == nil) { _, isClosed in
+            // A refresh that was held back while a sheet was open can go ahead now.
+            if isClosed {
+                model.refreshIfStoreChangedExternally()
+            }
         }
     }
 }

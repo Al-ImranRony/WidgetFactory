@@ -12,8 +12,7 @@ import WidgetKit
 final class AppModel {
     /// The context the views read from.
     private(set) var context: ModelContext
-    /// Increases each time `context` is replaced. The root view uses it as its identity so every
-    /// query is rebuilt on the new context.
+    /// Increases each time `context` is replaced.
     private(set) var storeGeneration = 0
     /// Increases when the calendar day changes. Views that show "today" read it so they are
     /// redrawn at midnight even if no task was touched.
@@ -60,11 +59,23 @@ final class AppModel {
         AppBridge.storeDidChange = { [weak self] in self?.storeDidChangeFromIntent() }
         AppBridge.endFocusSession = { [weak self] markDone in self?.endFocus(markDone: markDone) }
 
+        if TodoStore.isUsingTemporaryStore {
+            errorMessage = "Your saved tasks could not be opened, so the app has started empty. Nothing has been deleted, but changes you make now will not be kept."
+        }
         if LaunchOptions.seedsSampleData {
             perform { try SampleData.seedIfEmpty(repository) }
             reloadWidgets()
         }
+
+        // A widget may have completed tasks while the app was not running at all. The change
+        // token is no help then, so reminders are brought in line with the store at every launch.
+        reconcileAllReminders()
+
         focus.restore()
+        if let session = focus.session, session.isOver(at: .now) {
+            // The timer ran out while the app was away. Credit the time; leave the task open.
+            endFocus(markDone: false)
+        }
         refreshShortcutPhrases()
     }
 
@@ -122,9 +133,9 @@ final class AppModel {
     /// Deletes every completed task and returns how many there were.
     @discardableResult
     func clearCompleted() -> Int {
-        let removed = perform { try repository.deleteCompleted() } ?? 0
-        reloadWidgets()
-        return removed
+        let removed = perform { try repository.deleteCompleted() } ?? []
+        didDeleteItems(withIDs: removed)
+        return removed.count
     }
 
     // MARK: - Lists
@@ -170,6 +181,9 @@ final class AppModel {
     // MARK: - Focus sessions
 
     func startFocus(on item: TodoItem, minutes: Int) {
+        // A session that is already running, on this task or another, is closed first so the
+        // time spent in it is kept.
+        endFocus(markDone: false)
         focus.start(
             itemID: item.id,
             title: item.title,
@@ -213,7 +227,7 @@ final class AppModel {
     }
 
     func sceneDidBecomeActive(router: AppRouter) {
-        refreshIfStoreChangedExternally()
+        refreshIfStoreChangedExternally(isEditing: router.sheet != nil)
         consumePendingNavigation(router: router)
         Task { await notifications.refreshAuthorizationStatus() }
     }
@@ -222,10 +236,14 @@ final class AppModel {
     ///
     /// The widget extension writes to the same store from another process. Objects this process
     /// already fetched would keep their old values, so the context is replaced with a fresh one
-    /// and the views are rebuilt on it.
-    func refreshIfStoreChangedExternally() {
+    /// and every query re-reads through it.
+    ///
+    /// - Parameter isEditing: Whether a sheet is open. A sheet holds the object it is editing, and
+    ///   that object belongs to the current context, so the swap waits until the sheet closes;
+    ///   `MainView` calls this again then.
+    func refreshIfStoreChangedExternally(isEditing: Bool = false) {
         let token = sharedState.changeToken
-        guard token != lastSeenChangeToken else { return }
+        guard token != lastSeenChangeToken, !isEditing else { return }
         lastSeenChangeToken = token
 
         context = ModelContext(container)

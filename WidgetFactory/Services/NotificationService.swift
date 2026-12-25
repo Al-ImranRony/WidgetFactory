@@ -44,6 +44,9 @@ final class NotificationService: NSObject, ReminderScheduling {
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     @ObservationIgnored private var onResponse: ((ReminderResponse) -> Void)?
+    /// Scheduling waits for the permission check, so it can finish after a newer request for the
+    /// same task. These tokens let it notice and stand down.
+    @ObservationIgnored private var requests = SupersedingTokens<UUID>()
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -77,8 +80,11 @@ final class NotificationService: NSObject, ReminderScheduling {
         case .cancel:
             cancel(id: id)
         case .schedule(let date):
+            let token = requests.begin(id)
             Task {
                 guard await isAuthorized(askingIfNeeded: mayAskPermission) else { return }
+                // The task may have been completed, deleted or rescheduled while this waited.
+                guard requests.isCurrent(token, for: id) else { return }
                 schedule(id: id, title: title, at: date)
             }
         }
@@ -93,6 +99,7 @@ final class NotificationService: NSObject, ReminderScheduling {
     }
 
     func cancel(id: UUID) {
+        _ = requests.begin(id)
         center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
         center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
     }

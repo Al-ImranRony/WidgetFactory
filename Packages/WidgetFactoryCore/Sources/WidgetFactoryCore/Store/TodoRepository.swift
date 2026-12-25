@@ -111,19 +111,13 @@ public final class TodoRepository {
         return sort.sorted(matching)
     }
 
+    /// Completes or re-opens a task. Asking for the state a task is already in changes nothing,
+    /// so a second tap on a widget's check box cannot move the time the task was completed.
     public func setCompleted(_ item: TodoItem, _ completed: Bool, now: Date = .now) throws {
+        guard item.isCompleted != completed else { return }
         item.isCompleted = completed
         item.completedAt = completed ? now : nil
         try context.save()
-    }
-
-    /// Flips a task between open and completed. Returns `nil` when no task has that identifier,
-    /// which happens when a widget is tapped after the task was deleted in the app.
-    @discardableResult
-    public func toggleCompletion(id: UUID, now: Date = .now) throws -> TodoItem? {
-        guard let item = try item(id: id) else { return nil }
-        try setCompleted(item, !item.isCompleted, now: now)
-        return item
     }
 
     public func setStarred(_ item: TodoItem, _ starred: Bool) throws {
@@ -147,13 +141,14 @@ public final class TodoRepository {
         try context.save()
     }
 
-    /// Deletes every completed task and returns how many there were.
+    /// Deletes every completed task and returns the identifiers of the tasks it removed.
     @discardableResult
-    public func deleteCompleted() throws -> Int {
+    public func deleteCompleted() throws -> [UUID] {
         let completed = try context.fetch(FetchDescriptor<TodoItem>(predicate: #Predicate { $0.isCompleted }))
+        let ids = completed.map(\.id)
         completed.forEach(context.delete)
         try context.save()
-        return completed.count
+        return ids
     }
 
     // MARK: - Lists
@@ -235,6 +230,9 @@ public final class TodoRepository {
 
     /// Adds sample tasks fetched from the network, skipping any that were imported before.
     /// Returns how many were added.
+    ///
+    /// A sample task that arrives already completed is stored without a completion time: it was
+    /// not finished today, and giving it one would inflate today's progress and the streak.
     @discardableResult
     public func importRemote(_ remote: [RemoteTodo], into list: TodoList? = nil, now: Date = .now) throws -> Int {
         let known = Set(try allItems().compactMap(\.remoteID))
@@ -247,7 +245,7 @@ public final class TodoRepository {
             let item = TodoItem(
                 title: title,
                 isCompleted: todo.completed,
-                completedAt: todo.completed ? now : nil,
+                completedAt: nil,
                 createdAt: now,
                 remoteID: todo.id
             )

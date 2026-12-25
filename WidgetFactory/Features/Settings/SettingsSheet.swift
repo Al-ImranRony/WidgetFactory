@@ -58,7 +58,7 @@ struct SettingsSheet: View {
                     clearedMessage = removed == 1 ? "Deleted 1 task." : "Deleted \(removed) tasks."
                 }
             } message: {
-                Text("This cannot be undone.")
+                Text("Your streak, the 7-day chart and time focused are worked out from completed tasks, so they will reset as well. This cannot be undone.")
             }
         }
     }
