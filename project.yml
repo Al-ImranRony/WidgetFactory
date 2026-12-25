@@ -1,0 +1,171 @@
+# The Xcode project is generated from this file with XcodeGen (https://github.com/yonaskolb/XcodeGen).
+# The generated WidgetFactory.xcodeproj is committed so the repo opens without any tooling; after
+# changing this file or adding a source folder, run `xcodegen generate` and commit the result.
+
+name: WidgetFactory
+
+options:
+  bundleIdPrefix: com.ron
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: 2
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    # The signing team. Change this to your own Team ID to run on a device; the simulator does not
+    # need it. The App Group below must also exist for that team.
+    DEVELOPMENT_TEAM: F2XURX372U
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+
+packages:
+  WidgetFactoryCore:
+    path: Packages/WidgetFactoryCore
+
+targets:
+  WidgetFactory:
+    type: application
+    platform: iOS
+    sources:
+      - path: WidgetFactory
+        excludes:
+          # Kept in the repository from version 1 but not used, so not shipped in the bundle.
+          - "Resources/Fonts/olivers barney.otf"
+      # Code compiled into both the app and the widget extension: App Intents, the Live Activity
+      # attributes and the theme.
+      - path: Shared
+    dependencies:
+      - package: WidgetFactoryCore
+      - target: WidgetFactoryWidget
+    info:
+      path: WidgetFactory/Info.plist
+      properties:
+        CFBundleDisplayName: WidgetFactory
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIAppFonts:
+          - BalooBhai-Regular.ttf
+        # Focus sessions run as a Live Activity.
+        NSSupportsLiveActivities: true
+        # The scheme widgets, notifications and App Intents link back with (see DeepLink).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ron.WidgetFactory
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - widgetfactory
+    entitlements:
+      path: WidgetFactory/WidgetFactory.entitlements
+      properties:
+        # The store the app and the widget share lives in this group (TodoStore.appGroupID).
+        com.apple.security.application-groups:
+          - group.com.ron.WidgetFactory
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ron.WidgetFactory
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  WidgetFactoryWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WidgetFactoryWidget
+      - path: Shared
+      - path: WidgetFactory/Resources/Fonts/BalooBhai-Regular.ttf
+    dependencies:
+      - package: WidgetFactoryCore
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    info:
+      path: WidgetFactoryWidget/Info.plist
+      properties:
+        CFBundleDisplayName: WidgetFactory
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - BalooBhai-Regular.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WidgetFactoryWidget/WidgetFactoryWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ron.WidgetFactory
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ron.WidgetFactory.WidgetFactory-Widget
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
+        SKIP_INSTALL: YES
+
+  WidgetFactoryTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: WidgetFactoryTests
+    dependencies:
+      - target: WidgetFactory
+      - package: WidgetFactoryCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.ron.WidgetFactory.Tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/WidgetFactory.app/WidgetFactory
+        BUNDLE_LOADER: $(TEST_HOST)
+
+  WidgetFactoryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: WidgetFactoryUITests
+    dependencies:
+      - target: WidgetFactory
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.ron.WidgetFactory.UITests
+        TEST_TARGET_NAME: WidgetFactory
+
+schemes:
+  WidgetFactory:
+    build:
+      targets:
+        WidgetFactory: all
+        WidgetFactoryWidget: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: WidgetFactoryCore/WidgetFactoryCoreTests
+        - WidgetFactoryTests
+        - WidgetFactoryUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
