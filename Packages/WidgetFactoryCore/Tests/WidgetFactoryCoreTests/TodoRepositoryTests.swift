@@ -1,0 +1,289 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import WidgetFactoryCore
+
+@Suite("Repository")
+struct TodoRepositoryTests {
+    private let now = Fixture.now
+    private let calendar = Fixture.calendar
+
+    // MARK: Tasks
+
+    @Test("Adding a task trims its title and stores its fields")
+    func addItem() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(
+            title: "  Buy milk \n", dueDate: Fixture.day(0), priority: .high, isStarred: true, now: now)
+
+        let fetched = try #require(try store.repository.item(id: item.id))
+        #expect(fetched.title == "Buy milk")
+        #expect(fetched.dueDate == Fixture.day(0))
+        #expect(fetched.priority == .high)
+        #expect(fetched.isStarred)
+        #expect(fetched.createdAt == now)
+        #expect(!fetched.isCompleted)
+    }
+
+    @Test("A blank title is rejected and nothing is stored", arguments: ["", "   ", "\n\t"])
+    func rejectsBlankTitle(title: String) throws {
+        let store = try Fixture.makeStore()
+        #expect(throws: TodoError.emptyTitle) {
+            try store.repository.addItem(title: title)
+        }
+        #expect(try store.repository.allItems().isEmpty)
+    }
+
+    @Test("Completing a task records when; re-opening clears it")
+    func completionTimestamp() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+
+        try store.repository.setCompleted(item, true, now: now)
+        #expect(item.isCompleted)
+        #expect(item.completedAt == now)
+
+        try store.repository.setCompleted(item, false, now: now)
+        #expect(!item.isCompleted)
+        #expect(item.completedAt == nil)
+    }
+
+    @Test("Toggling by identifier flips the task each time")
+    func toggle() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+
+        #expect(try store.repository.toggleCompletion(id: item.id, now: now)?.isCompleted == true)
+        #expect(try store.repository.toggleCompletion(id: item.id, now: now)?.isCompleted == false)
+    }
+
+    @Test("Toggling a task that was deleted does nothing")
+    func toggleMissing() throws {
+        let store = try Fixture.makeStore()
+        #expect(try store.repository.toggleCompletion(id: UUID()) == nil)
+    }
+
+    @Test("A change is visible to another context on the same store")
+    func visibleAcrossContexts() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+        try store.repository.setCompleted(item, true, now: now)
+
+        // This is what the widget does: it reads through a context of its own.
+        let other = TodoRepository(context: ModelContext(store.container))
+        #expect(try other.item(id: item.id)?.isCompleted == true)
+    }
+
+    @Test("Deleting a task removes it")
+    func delete() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+        let id = item.id
+        try store.repository.delete(item)
+        #expect(try store.repository.item(id: id) == nil)
+    }
+
+    @Test("Deleting completed tasks leaves open ones")
+    func deleteCompleted() throws {
+        let store = try Fixture.makeStore()
+        let done = try store.repository.addItem(title: "done")
+        try store.repository.setCompleted(done, true)
+        try store.repository.addItem(title: "open")
+
+        #expect(try store.repository.deleteCompleted() == 1)
+        #expect(try store.repository.allItems().map(\.title) == ["open"])
+    }
+
+    @Test("Focus time accumulates and ignores non-positive values")
+    func focusTime() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "A")
+        try store.repository.addFocus(seconds: 600, to: item)
+        try store.repository.addFocus(seconds: 300, to: item)
+        try store.repository.addFocus(seconds: -50, to: item)
+        #expect(item.focusSeconds == 900)
+    }
+
+    // MARK: Querying
+
+    @Test("Listing a source returns its open tasks, sorted")
+    func itemsInSource() throws {
+        let store = try Fixture.makeStore()
+        try store.repository.addItem(title: "tomorrow", dueDate: Fixture.day(1))
+        try store.repository.addItem(title: "today", dueDate: Fixture.day(0))
+        try store.repository.addItem(title: "overdue", dueDate: Fixture.day(-1))
+        let done = try store.repository.addItem(title: "done", dueDate: Fixture.day(0))
+        try store.repository.setCompleted(done, true, now: now)
+
+        let open = try store.repository.items(in: .smart(.today), now: now, calendar: calendar)
+        #expect(open.map(\.title) == ["overdue", "today"])
+
+        let withCompleted = try store.repository.items(
+            in: .smart(.today), includeCompleted: true, now: now, calendar: calendar)
+        #expect(withCompleted.map(\.title) == ["overdue", "today", "done"])
+    }
+
+    @Test("Smart-list counts reflect open tasks only")
+    func counts() throws {
+        let store = try Fixture.makeStore()
+        try store.repository.addItem(title: "A", dueDate: Fixture.day(0), isStarred: true)
+        try store.repository.addItem(title: "B", dueDate: Fixture.day(4), reminderDate: Fixture.time(4, hour: 9))
+        let done = try store.repository.addItem(title: "C", dueDate: Fixture.day(0), isStarred: true)
+        try store.repository.setCompleted(done, true, now: now)
+
+        let counts = try store.repository.smartListCounts(now: now, calendar: calendar)
+        #expect(counts == [.today: 1, .starred: 1, .scheduled: 2, .reminders: 1, .all: 2])
+    }
+
+    // MARK: Lists
+
+    @Test("Deleting a list deletes the tasks in it and nothing else")
+    func deleteListCascades() throws {
+        let store = try Fixture.makeStore()
+        let work = try store.repository.addList(name: "Work")
+        try store.repository.addItem(title: "in list", list: work)
+        try store.repository.addItem(title: "loose")
+
+        try store.repository.deleteList(work)
+
+        #expect(try store.repository.lists().isEmpty)
+        #expect(try store.repository.allItems().map(\.title) == ["loose"])
+    }
+
+    @Test("A descriptor is available for smart lists and existing custom lists only")
+    func descriptors() throws {
+        let store = try Fixture.makeStore()
+        let work = try store.repository.addList(name: "Work", symbol: "briefcase.fill", colorHex: "#123456")
+
+        #expect(try store.repository.descriptor(for: .smart(.today))?.title == "Do Today")
+        let custom = try #require(try store.repository.descriptor(for: .custom(work.id)))
+        #expect(custom.title == "Work")
+        #expect(custom.symbol == "briefcase.fill")
+        #expect(custom.colorHex == "#123456")
+        #expect(try store.repository.descriptor(for: .custom(UUID())) == nil)
+    }
+
+    // MARK: Drafts
+
+    @Test("Applying a draft rewrites the task, normalising the due date to the start of its day")
+    func applyDraft() throws {
+        let store = try Fixture.makeStore()
+        let work = try store.repository.addList(name: "Work")
+        let item = try store.repository.addItem(title: "Old", reminderDate: Fixture.time(0, hour: 12), isStarred: true)
+
+        var draft = TodoDraft(item: item, now: now, calendar: calendar)
+        draft.title = " New "
+        draft.hasDueDate = true
+        draft.dueDate = Fixture.time(2, hour: 17, minute: 30)
+        draft.hasReminder = false
+        draft.isStarred = false
+        draft.priority = .medium
+        draft.listID = work.id
+        try store.repository.apply(draft, to: item, calendar: calendar)
+
+        #expect(item.title == "New")
+        #expect(item.dueDate == Fixture.day(2))
+        #expect(item.reminderDate == nil)
+        #expect(!item.isStarred)
+        #expect(item.priority == .medium)
+        #expect(item.list?.id == work.id)
+    }
+
+    @Test("Applying a draft with a blank title is rejected and leaves the task unchanged")
+    func applyBlankDraft() throws {
+        let store = try Fixture.makeStore()
+        let item = try store.repository.addItem(title: "Keep")
+        var draft = TodoDraft(item: item)
+        draft.title = "  "
+
+        #expect(throws: TodoError.emptyTitle) {
+            try store.repository.apply(draft, to: item)
+        }
+        #expect(item.title == "Keep")
+    }
+
+    // MARK: Import
+
+    @Test("Importing the same sample tasks twice adds them once")
+    func importIsIdempotent() throws {
+        let store = try Fixture.makeStore()
+        let remote = [
+            RemoteTodo(id: 1, todo: "Do something nice", completed: false, userId: 1),
+            RemoteTodo(id: 2, todo: "Memorize a poem", completed: true, userId: 2),
+        ]
+
+        #expect(try store.repository.importRemote(remote, now: now) == 2)
+        #expect(try store.repository.importRemote(remote, now: now) == 0)
+
+        let items = try store.repository.allItems()
+        #expect(items.count == 2)
+        let completed = try #require(items.first { $0.remoteID == 2 })
+        #expect(completed.isCompleted)
+        #expect(completed.completedAt == now)
+    }
+
+    @Test("An import skips duplicates within one response and tasks with blank text")
+    func importSkipsBadRows() throws {
+        let store = try Fixture.makeStore()
+        let remote = [
+            RemoteTodo(id: 7, todo: "Once", completed: false, userId: 1),
+            RemoteTodo(id: 7, todo: "Once again", completed: false, userId: 1),
+            RemoteTodo(id: 8, todo: "   ", completed: false, userId: 1),
+        ]
+        #expect(try store.repository.importRemote(remote) == 1)
+        #expect(try store.repository.allItems().map(\.title) == ["Once"])
+    }
+
+    // MARK: Sample data
+
+    @Test("Seeding fills an empty store once")
+    func seeding() throws {
+        let store = try Fixture.makeStore()
+        try SampleData.seedIfEmpty(store.repository, now: now, calendar: calendar)
+        let count = try store.repository.allItems().count
+        #expect(count > 0)
+        #expect(try store.repository.lists().count == 3)
+
+        try SampleData.seedIfEmpty(store.repository, now: now, calendar: calendar)
+        #expect(try store.repository.allItems().count == count)
+    }
+}
+
+@Suite("Store")
+struct TodoStoreTests {
+    @Test("Without an App Group the store falls back to Application Support")
+    func fallbackLocation() {
+        let url = TodoStore.storeURL(groupContainerURL: nil)
+        #expect(url.lastPathComponent == "WidgetFactory.store")
+        #expect(url.deletingLastPathComponent().standardizedFileURL == URL.applicationSupportDirectory.standardizedFileURL)
+    }
+
+    @Test("With an App Group the store lives inside it")
+    func groupLocation() {
+        let group = URL(filePath: "/tmp/group", directoryHint: .isDirectory)
+        #expect(TodoStore.storeURL(groupContainerURL: group).path() == "/tmp/group/WidgetFactory.store")
+    }
+
+    @Test("Data written to disk is there when the store is opened again")
+    func persistsAcrossContainers() throws {
+        let directory = URL.temporaryDirectory.appending(path: "WidgetFactoryTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        do {
+            let container = try TodoStore.makeContainer(inMemory: false, groupContainerURL: directory)
+            try TodoRepository(context: ModelContext(container)).addItem(title: "Survives relaunch")
+        }
+
+        let reopened = try TodoStore.makeContainer(inMemory: false, groupContainerURL: directory)
+        let titles = try TodoRepository(context: ModelContext(reopened)).allItems().map(\.title)
+        #expect(titles == ["Survives relaunch"])
+    }
+
+    @Test("Separate in-memory stores do not share data")
+    func inMemoryStoresAreIsolated() throws {
+        let first = try Fixture.makeStore()
+        let second = try Fixture.makeStore()
+        try first.repository.addItem(title: "Only in first")
+        #expect(try second.repository.allItems().isEmpty)
+    }
+}
