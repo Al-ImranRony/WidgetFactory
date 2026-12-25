@@ -136,8 +136,11 @@ struct TodoEditorSheet: View {
         }
 
         Section {
-            Button("Delete Task", systemImage: "trash", role: .destructive) {
+            Button(role: .destructive) {
                 confirmsDeletion = true
+            } label: {
+                Label("Delete Task", systemImage: "trash")
+                    .foregroundStyle(.red)
             }
         }
     }

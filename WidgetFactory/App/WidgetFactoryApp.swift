@@ -28,8 +28,15 @@ struct WidgetFactoryApp: App {
                     guard let link = DeepLink(url: url) else { return }
                     model.open(link, router: router)
                 }
-                .onReceive(NotificationCenter.default.publisher(for: SharedState.navigationRequested)) { _ in
+                // An intent can post this from any thread.
+                .onReceive(
+                    NotificationCenter.default.publisher(for: SharedState.navigationRequested)
+                        .receive(on: DispatchQueue.main)
+                ) { _ in
                     model.consumePendingNavigation(router: router)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    model.dayDidChange()
                 }
         }
         .onChange(of: scenePhase) { _, phase in

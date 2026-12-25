@@ -15,6 +15,9 @@ final class AppModel {
     /// Increases each time `context` is replaced. The root view uses it as its identity so every
     /// query is rebuilt on the new context.
     private(set) var storeGeneration = 0
+    /// Increases when the calendar day changes. Views that show "today" read it so they are
+    /// redrawn at midnight even if no task was touched.
+    private(set) var dayStamp = 0
     /// A message for the alert shown when an operation fails.
     var errorMessage: String?
 
@@ -24,15 +27,19 @@ final class AppModel {
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let sharedState: SharedState
     @ObservationIgnored private var lastSeenChangeToken: Double
+    /// Tells the system that the names usable in "Open <list>" phrases may have changed.
+    @ObservationIgnored private let refreshShortcutPhrases: () -> Void
 
     init(
         container: ModelContainer = TodoStore.shared,
         sharedState: SharedState = .shared,
         notifications: (any ReminderScheduling)? = nil,
-        focus: FocusSessionController? = nil
+        focus: FocusSessionController? = nil,
+        refreshShortcutPhrases: @escaping () -> Void = { WidgetFactoryShortcuts.updateAppShortcutParameters() }
     ) {
         self.container = container
         self.sharedState = sharedState
+        self.refreshShortcutPhrases = refreshShortcutPhrases
         self.notifications = notifications ?? NotificationService()
         self.focus = focus ?? FocusSessionController()
         context = container.mainContext
@@ -58,6 +65,7 @@ final class AppModel {
             reloadWidgets()
         }
         focus.restore()
+        refreshShortcutPhrases()
     }
 
     // MARK: - Tasks
@@ -107,8 +115,7 @@ final class AppModel {
         let id = item.id
         perform {
             try repository.delete(item)
-            notifications.cancel(id: id)
-            reloadWidgets()
+            didDeleteItems(withIDs: [id])
         }
     }
 
@@ -125,14 +132,14 @@ final class AppModel {
     func addList(name: String, symbol: String, colorHex: String) {
         perform {
             try repository.addList(name: name, symbol: symbol, colorHex: colorHex)
-            reloadWidgets()
+            listsDidChange()
         }
     }
 
     func updateList(_ list: TodoList, name: String, symbol: String, colorHex: String) {
         perform {
             try repository.updateList(list, name: name, symbol: symbol, colorHex: colorHex)
-            reloadWidgets()
+            listsDidChange()
         }
     }
 
@@ -140,8 +147,8 @@ final class AppModel {
         let itemIDs = list.items.map(\.id)
         perform {
             try repository.deleteList(list)
-            itemIDs.forEach(notifications.cancel(id:))
-            reloadWidgets()
+            didDeleteItems(withIDs: itemIDs)
+            listsDidChange()
         }
     }
 
@@ -199,6 +206,12 @@ final class AppModel {
 
     // MARK: - Scene life cycle
 
+    /// Called at midnight and after the clock or time zone changes.
+    func dayDidChange() {
+        dayStamp += 1
+        reloadWidgets()
+    }
+
     func sceneDidBecomeActive(router: AppRouter) {
         refreshIfStoreChangedExternally()
         consumePendingNavigation(router: router)
@@ -234,9 +247,21 @@ final class AppModel {
         }
     }
 
+    /// Follow-up for a change the user just made to one task.
     private func itemDidChange(_ item: TodoItem) {
         notifications.reconcile(
-            id: item.id, title: item.title, isCompleted: item.isCompleted, reminderDate: item.reminderDate)
+            id: item.id, title: item.title, isCompleted: item.isCompleted,
+            reminderDate: item.reminderDate, mayAskPermission: true)
+        reloadWidgets()
+    }
+
+    /// Follow-up for tasks that no longer exist: their reminders go, and so does a focus session
+    /// that was running on one of them.
+    private func didDeleteItems(withIDs ids: [UUID]) {
+        ids.forEach(notifications.cancel(id:))
+        if let session = focus.session, ids.contains(session.itemID) {
+            _ = focus.finish()
+        }
         reloadWidgets()
     }
 
@@ -244,16 +269,25 @@ final class AppModel {
         reconcileAllReminders()
     }
 
+    /// Brings every reminder in line with the store after a change made elsewhere. This is
+    /// housekeeping, not a response to something the user did here, so it never asks for
+    /// notification permission.
     private func reconcileAllReminders() {
         guard let items = try? repository.allItems() else { return }
         for item in items where item.reminderDate != nil {
             notifications.reconcile(
-                id: item.id, title: item.title, isCompleted: item.isCompleted, reminderDate: item.reminderDate)
+                id: item.id, title: item.title, isCompleted: item.isCompleted,
+                reminderDate: item.reminderDate, mayAskPermission: false)
         }
     }
 
     private func reloadWidgets() {
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func listsDidChange() {
+        reloadWidgets()
+        refreshShortcutPhrases()
     }
 
     private func handle(_ response: ReminderResponse, router: AppRouter) {

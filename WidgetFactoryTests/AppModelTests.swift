@@ -4,6 +4,16 @@ import Testing
 import WidgetFactoryCore
 @testable import WidgetFactory
 
+/// Parent of every app-level suite.
+///
+/// App Intents find the store through `TodoStore.uiContext`, which is process-wide, and each
+/// test environment points it at its own store. Running the suites one after another keeps a
+/// test from seeing another test's store.
+@MainActor
+@Suite("App", .serialized)
+struct AppTests {}
+
+extension AppTests {
 @MainActor
 @Suite("App model")
 struct AppModelTests {
@@ -12,7 +22,6 @@ struct AppModelTests {
     @Test("A task ticked by the widget extension shows as done after the app refreshes")
     func picksUpExternalChange() throws {
         let environment = try TestEnvironment(onDisk: true)
-        defer { environment.cleanUp() }
         let model = environment.model
 
         let item = try #require(model.add(environment.draft("Write tests")))
@@ -90,8 +99,28 @@ struct AppModelTests {
         environment.model.toggle(item)
 
         #expect(environment.reminders.calls == [
-            .reconcile(id: item.id, isCompleted: false, reminderDate: reminderDate),
-            .reconcile(id: item.id, isCompleted: true, reminderDate: reminderDate),
+            .reconcile(id: item.id, isCompleted: false, reminderDate: reminderDate, mayAskPermission: true),
+            .reconcile(id: item.id, isCompleted: true, reminderDate: reminderDate, mayAskPermission: true),
+        ])
+    }
+
+    @Test("Catching up after a widget changed the store never asks for notification permission")
+    func externalRefreshDoesNotAskPermission() throws {
+        let environment = try TestEnvironment()
+        let reminderDate = Date.now.addingTimeInterval(3600)
+        var draft = environment.draft("Call the bank")
+        draft.hasReminder = true
+        draft.reminderDate = reminderDate
+        let item = try #require(environment.model.add(draft))
+        let id = item.id
+        let callsBefore = environment.reminders.calls.count
+
+        environment.sharedState.markStoreChanged()
+        environment.model.refreshIfStoreChangedExternally()
+
+        let housekeeping = Array(environment.reminders.calls.dropFirst(callsBefore))
+        #expect(housekeeping == [
+            .reconcile(id: id, isCompleted: false, reminderDate: reminderDate, mayAskPermission: false)
         ])
     }
 
@@ -147,6 +176,38 @@ struct AppModelTests {
         let item = try #require(environment.model.add(environment.draft("A")))
         environment.reminders.simulate(.open(item.id))
         #expect(environment.router.sheet == .editItem(item.id))
+    }
+
+    @Test("Deleting a task ends the focus session running on it")
+    func deleteEndsFocusSession() throws {
+        let environment = try TestEnvironment()
+        let item = try #require(environment.model.add(environment.draft("Deep work")))
+        environment.model.startFocus(on: item, minutes: 25)
+        #expect(environment.model.focus.session != nil)
+
+        environment.model.delete(item)
+
+        #expect(environment.model.focus.session == nil)
+        #expect(environment.focusPresenter.dismissCount == 1)
+    }
+
+    @Test("Deleting another task leaves the focus session alone")
+    func deleteKeepsUnrelatedFocusSession() throws {
+        let environment = try TestEnvironment()
+        let focused = try #require(environment.model.add(environment.draft("Deep work")))
+        let other = try #require(environment.model.add(environment.draft("Other")))
+        environment.model.startFocus(on: focused, minutes: 25)
+
+        environment.model.delete(other)
+        #expect(environment.model.focus.session?.itemID == focused.id)
+    }
+
+    @Test("A change of day is announced to the views")
+    func dayChange() throws {
+        let environment = try TestEnvironment()
+        let stamp = environment.model.dayStamp
+        environment.model.dayDidChange()
+        #expect(environment.model.dayStamp == stamp + 1)
     }
 
     // MARK: - Deep links
@@ -236,6 +297,9 @@ struct AppModelTests {
     }
 }
 
+}
+
+extension AppTests {
 @MainActor
 @Suite("Router")
 struct AppRouterTests {
@@ -276,6 +340,9 @@ struct AppRouterTests {
     }
 }
 
+}
+
+extension AppTests {
 @MainActor
 @Suite("Focus sessions")
 struct FocusSessionTests {
@@ -342,6 +409,9 @@ struct FocusSessionTests {
     }
 }
 
+}
+
+extension AppTests {
 @Suite("Wording")
 struct WordingTests {
     @Test("The list-deletion warning counts the tasks that go with it")
@@ -350,4 +420,5 @@ struct WordingTests {
         #expect(ListDeletion.message(taskCount: 1) == "The task in this list will be deleted too.")
         #expect(ListDeletion.message(taskCount: 4) == "The 4 tasks in this list will be deleted too.")
     }
+}
 }

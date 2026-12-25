@@ -116,8 +116,11 @@ struct SettingsSheet: View {
             .disabled(importState == .running)
             .accessibilityIdentifier("importSamplesButton")
 
-            Button("Delete Completed Tasks", systemImage: "trash", role: .destructive) {
+            Button(role: .destructive) {
                 confirmsClearing = true
+            } label: {
+                Label("Delete Completed Tasks", systemImage: "trash")
+                    .foregroundStyle(.red)
             }
         } header: {
             Text("Data")

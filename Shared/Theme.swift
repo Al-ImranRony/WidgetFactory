@@ -32,6 +32,8 @@ struct ProgressRing<Label: View>: View {
                 .trim(from: 0, to: clamped)
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                // A zero-length stroke with round caps would still draw a dot.
+                .opacity(clamped > 0 ? 1 : 0)
                 .animation(.smooth, value: clamped)
             label
         }

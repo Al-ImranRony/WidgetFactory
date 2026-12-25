@@ -40,7 +40,7 @@ struct TasksWidgetView: View {
     }
 
     private var medium: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 IconBadge(symbol: entry.list.symbol, color: tint, size: 30)
                 Spacer(minLength: 0)
@@ -53,7 +53,7 @@ struct TasksWidgetView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            .frame(width: 92, alignment: .leading)
+            .frame(width: 80, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 6) {
                 content(rows: 4, font: .subheadline)

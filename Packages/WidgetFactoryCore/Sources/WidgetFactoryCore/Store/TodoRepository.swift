@@ -93,6 +93,10 @@ public final class TodoRepository {
 
     /// The open tasks in a list, sorted. With `includeCompleted`, the list's completed tasks
     /// follow the open ones.
+    ///
+    /// Membership is decided in memory by `ListSource`, not by a store predicate. A personal task
+    /// list is small, and this keeps a single definition of each list that the app, the widgets
+    /// and the tests all share.
     public func items(
         in source: ListSource,
         includeCompleted: Bool = false,

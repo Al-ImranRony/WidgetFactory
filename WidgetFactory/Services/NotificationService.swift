@@ -15,11 +15,18 @@ enum ReminderResponse: Sendable {
 protocol ReminderScheduling: AnyObject {
     var authorizationStatus: UNAuthorizationStatus { get }
 
+    /// Registers the notification actions and starts listening for responses.
     func configure(onResponse: @escaping (ReminderResponse) -> Void)
     func refreshAuthorizationStatus() async
     /// Asks for permission the first time it is needed. Returns whether reminders can be shown.
     @discardableResult func ensureAuthorized() async -> Bool
-    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?)
+    /// Makes the pending notification for a task match the task: scheduled if it is open and has
+    /// a reminder ahead of now, removed otherwise.
+    ///
+    /// - Parameter mayAskPermission: Whether the system's permission prompt may be shown. Pass
+    ///   `true` only when the user has just acted on this task; housekeeping passes `false`, so
+    ///   the prompt never appears out of the blue.
+    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?, mayAskPermission: Bool)
     func cancel(id: UUID)
 }
 
@@ -65,16 +72,24 @@ final class NotificationService: NSObject, ReminderScheduling {
         return authorizationStatus == .authorized || authorizationStatus == .provisional
     }
 
-    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?) {
+    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?, mayAskPermission: Bool) {
         switch ReminderPlanner.action(isCompleted: isCompleted, reminderDate: reminderDate) {
         case .cancel:
             cancel(id: id)
         case .schedule(let date):
             Task {
-                guard await ensureAuthorized() else { return }
+                guard await isAuthorized(askingIfNeeded: mayAskPermission) else { return }
                 schedule(id: id, title: title, at: date)
             }
         }
+    }
+
+    private func isAuthorized(askingIfNeeded: Bool) async -> Bool {
+        if askingIfNeeded {
+            return await ensureAuthorized()
+        }
+        await refreshAuthorizationStatus()
+        return authorizationStatus == .authorized || authorizationStatus == .provisional
     }
 
     func cancel(id: UUID) {

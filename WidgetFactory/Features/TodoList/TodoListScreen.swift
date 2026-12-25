@@ -19,6 +19,9 @@ struct TodoListScreen: View {
     @FocusState private var quickAddFocused: Bool
 
     var body: some View {
+        // Reading the day stamp makes this view redraw when the date changes.
+        let _ = model.dayStamp
+
         List {
             if sort == .smart {
                 ForEach(TodoGrouping.sections(for: openItems)) { section in
@@ -49,7 +52,7 @@ struct TodoListScreen: View {
             }
         }
         .navigationTitle(descriptor?.title ?? "")
-        .searchable(text: $searchText, prompt: "Search tasks")
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search tasks")
         .safeAreaInset(edge: .bottom) { quickAddBar }
         .toolbar { toolbar }
         .confirmationDialog(
@@ -201,7 +204,8 @@ struct TodoListScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.regularMaterial, in: Capsule())
+        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
     }

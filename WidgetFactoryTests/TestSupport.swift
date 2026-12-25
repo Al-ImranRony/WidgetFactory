@@ -8,7 +8,7 @@ import WidgetFactoryCore
 @MainActor
 final class RecordingReminders: ReminderScheduling {
     enum Call: Equatable {
-        case reconcile(id: UUID, isCompleted: Bool, reminderDate: Date?)
+        case reconcile(id: UUID, isCompleted: Bool, reminderDate: Date?, mayAskPermission: Bool)
         case cancel(id: UUID)
     }
 
@@ -24,8 +24,9 @@ final class RecordingReminders: ReminderScheduling {
 
     func ensureAuthorized() async -> Bool { true }
 
-    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?) {
-        calls.append(.reconcile(id: id, isCompleted: isCompleted, reminderDate: reminderDate))
+    func reconcile(id: UUID, title: String, isCompleted: Bool, reminderDate: Date?, mayAskPermission: Bool) {
+        calls.append(
+            .reconcile(id: id, isCompleted: isCompleted, reminderDate: reminderDate, mayAskPermission: mayAskPermission))
     }
 
     func cancel(id: UUID) {
@@ -74,6 +75,25 @@ struct StubHTTPClient: HTTPClient {
 /// An `AppModel` on a private store, with recording stand-ins for the services around it.
 @MainActor
 struct TestEnvironment {
+    /// Every container made for a test, kept until the process exits.
+    ///
+    /// A `ModelContext` does not keep its container alive, and `TodoStore.uiContext` is
+    /// process-wide, so a context can outlive the test that made it. Holding the containers means
+    /// such a context is stale rather than dangling.
+    private static var containers: [ModelContainer] = []
+
+    /// Removes the on-disk stores earlier runs left in the temporary directory. Stores are not
+    /// deleted at the end of a test for the same reason the containers are kept.
+    private static let removeLeftovers: Void = {
+        let files = FileManager.default
+        let leftovers = (try? files.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+        for url in leftovers where url.lastPathComponent.hasPrefix(directoryPrefix) {
+            try? files.removeItem(at: url)
+        }
+    }()
+
+    private static let directoryPrefix = "WidgetFactoryTests-"
+
     let model: AppModel
     let router = AppRouter()
     let reminders = RecordingReminders()
@@ -84,18 +104,22 @@ struct TestEnvironment {
     let directory: URL?
 
     init(onDisk: Bool = false) throws {
-        let suite = "WidgetFactoryTests-\(UUID().uuidString)"
+        Self.removeLeftovers
+
+        let suite = Self.directoryPrefix + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         sharedState = SharedState(defaults: defaults)
 
         directory = onDisk ? URL.temporaryDirectory.appending(path: suite) : nil
         container = try TodoStore.makeContainer(inMemory: !onDisk, groupContainerURL: directory)
+        Self.containers.append(container)
         model = AppModel(
             container: container,
             sharedState: sharedState,
             notifications: reminders,
-            focus: FocusSessionController(presenter: focusPresenter)
+            focus: FocusSessionController(presenter: focusPresenter),
+            refreshShortcutPhrases: {}
         )
         model.start(router: router)
     }
@@ -104,11 +128,5 @@ struct TestEnvironment {
         var draft = TodoDraft(defaultsFor: source)
         draft.title = title
         return draft
-    }
-
-    func cleanUp() {
-        if let directory {
-            try? FileManager.default.removeItem(at: directory)
-        }
     }
 }

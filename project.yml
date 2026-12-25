@@ -37,6 +37,9 @@ targets:
     platform: iOS
     sources:
       - path: WidgetFactory
+        excludes:
+          # Kept in the repository from version 1 but not used, so not shipped in the bundle.
+          - "Resources/Fonts/olivers barney.otf"
       # Code compiled into both the app and the widget extension: App Intents, the Live Activity
       # attributes and the theme.
       - path: Shared

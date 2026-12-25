@@ -13,10 +13,6 @@ struct TasksEntry: TimelineEntry {
     /// How many tasks in the list are still open, which can be more than `items` holds.
     let openCount: Int
 
-    var hiddenCount: Int {
-        max(0, openCount - items.count { !$0.isCompleted })
-    }
-
     /// Shown in the widget gallery and while real data loads.
     static let placeholder = TasksEntry(
         date: .now,

@@ -14,6 +14,9 @@ struct HomeView: View {
     private let gridLists: [SmartList] = [.starred, .scheduled, .reminders, .all]
 
     var body: some View {
+        // Reading the day stamp makes this view redraw when the date changes.
+        let _ = model.dayStamp
+
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
@@ -153,7 +156,19 @@ struct HomeView: View {
         .controlSize(.large)
         .shadow(color: .accentColor.opacity(0.3), radius: 12, y: 6)
         .padding(.horizontal, 20)
+        .padding(.top, 28)
         .padding(.bottom, 8)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: Color(.systemGroupedBackground).opacity(0), location: 0),
+                    .init(color: Color(.systemGroupedBackground), location: 0.45),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
         .accessibilityIdentifier("newTaskButton")
     }
 
