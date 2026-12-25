@@ -77,6 +77,23 @@ final class TodoFlowUITests: XCTestCase {
         XCTAssertTrue(save.isEnabled)
     }
 
+    func testDeepLinksOpenTheirDestinations() {
+        XCTAssertTrue(app.buttons["newTaskButton"].waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.system.open(URL(string: "widgetfactory://list/smart/starred")!)
+        XCTAssertTrue(app.navigationBars["Starred"].waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.system.open(URL(string: "widgetfactory://new")!)
+        XCTAssertTrue(app.textFields["taskTitleField"].waitForExistence(timeout: 10))
+        app.buttons["Cancel"].tap()
+
+        // A link to a task that does not exist, and version 1's link format, change nothing.
+        XCUIDevice.shared.system.open(URL(string: "widgetfactory://item/6F9619FF-8B86-D011-B42D-00C04FC964FF")!)
+        XCUIDevice.shared.system.open(URL(string: "widgetfactory://todo/3")!)
+        XCTAssertTrue(app.navigationBars["Starred"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["taskTitleField"].exists)
+    }
+
     // MARK: - Helpers
 
     private func addTaskFromHome(titled title: String) {
